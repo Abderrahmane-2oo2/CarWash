@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import type { Service, Booking } from "../types";
 
 interface Props {
@@ -6,6 +7,7 @@ interface Props {
 }
 
 function BookingForm({ service }: Props) {
+  const navigate = useNavigate();
   const [form, setForm] = useState<Booking>({
     name: "",
     phone: "",
@@ -27,13 +29,13 @@ function BookingForm({ service }: Props) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("auth_token")}`,
       },
       body: JSON.stringify(form),
     })
       .then((res) => res.json())
       .then((data) => {
-        alert("Booking confirmed!");
-        console.log(data);
+        navigate("/confirmation", { state: { booking: data, service } });
       })
       .catch((err) => {
         alert("Error booking service");
