@@ -1,183 +1,167 @@
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import type { Booking, Service } from "../types";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import type { Service, Booking } from "../types";
+import api from "../axios";
 
-function BookingConfirmation() {
-  const { state } = useLocation();
+interface Props {
+  service: Service;
+}
+
+function BookingForm({ service }: Props) {
   const navigate = useNavigate();
-  const booking: Booking = state?.booking;
-  const service: Service = state?.service;
-  const [loaded, setLoaded] = useState(false);
+  const [form, setForm] = useState<Booking>({
+    name: "",
+    phone: "",
+    date: "",
+    service_id: service.id,
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    if (!booking || !service) { navigate("/home"); return; }
-    setTimeout(() => setLoaded(true), 80);
-  }, []);
+  const validate = () => {
+    const errors: Record<string, string> = {};
 
-  if (!booking || !service) return null;
+    if (!form.name.trim() || form.name.trim().length < 2)
+      errors.name = "Name must be at least 2 characters";
 
-  const details = [
-    { label: "Service", value: service.name },
-    { label: "Price", value: `${service.price} DH` },
-    { label: "Name", value: booking.name },
-    { label: "Phone", value: booking.phone },
-    { label: "Date", value: booking.date },
+    const phoneRegex = /^[0-9+\s\-]{8,15}$/;
+    if (!phoneRegex.test(form.phone))
+      errors.phone = "Enter a valid phone number";
+
+    if (!form.date)
+      errors.date = "Please select a date";
+    else {
+      const selected = new Date(form.date);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (selected < today)
+        errors.date = "Date cannot be in the past";
+    }
+
+    return errors;
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    if (validationErrors[e.target.name]) {
+      setValidationErrors({ ...validationErrors, [e.target.name]: "" });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors = validate();
+    if (Object.keys(errors).length > 0) {
+      setValidationErrors(errors);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.post("/api/bookings", form);
+      navigate("/confirmation", { state: { booking: res.data, service } });
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        localStorage.removeItem("auth_token");
+        navigate("/login");
+      } else {
+        setError(err?.response?.data?.message || "Error booking service.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fields = [
+    { name: "name", placeholder: "Your Name", type: "text" },
+    { name: "phone", placeholder: "Phone Number", type: "tel" },
+    { name: "date", placeholder: "Select Date", type: "date" },
   ];
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center relative overflow-hidden"
-      style={{
-        background: "linear-gradient(160deg, #020d1f 0%, #041228 40%, #071a35 100%)",
-        fontFamily: "'Cormorant Garamond', Georgia, serif",
-      }}
-    >
-      {/* Ambient orbs */}
-      <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
-        <div
-          className="absolute rounded-full opacity-10 blur-3xl"
-          style={{
-            width: 500, height: 500, top: "-15%", left: "-10%",
-            background: "radial-gradient(circle, #c9a84c 0%, transparent 70%)",
-          }}
-        />
-        <div
-          className="absolute rounded-full opacity-10 blur-3xl"
-          style={{
-            width: 400, height: 400, bottom: "-10%", right: "-5%",
-            background: "radial-gradient(circle, #1a4a8a 0%, transparent 70%)",
-          }}
-        />
-        <div
-          className="absolute opacity-5"
-          style={{
-            width: "200%", height: 1,
-            background: "linear-gradient(90deg, transparent, #c9a84c, transparent)",
-            top: "45%", left: "-50%", transform: "rotate(-8deg)",
-          }}
-        />
+    <div>
+      <div className="mb-8">
+        <p className="tracking-[0.35em] text-xs mb-2 uppercase"
+          style={{ color: "#c9a84c", fontFamily: "'Montserrat', sans-serif", fontWeight: 500 }}>
+          Selected Service
+        </p>
+        <h2 className="text-3xl font-light"
+          style={{ color: "#f0e6c8", fontFamily: "'Cormorant Garamond', Georgia, serif", letterSpacing: "0.04em" }}>
+          {service.name}
+          <span className="ml-3 text-lg italic" style={{ color: "#c9a84c" }}>
+            — {service.price} MAD
+          </span>
+        </h2>
       </div>
 
-      {/* Card */}
-      <div
-        className={`relative z-10 w-full max-w-md mx-4 rounded-2xl p-10 transition-all duration-700 ${
-          loaded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-        }`}
-        style={{
-          background: "linear-gradient(145deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01))",
-          border: "1px solid rgba(201,168,76,0.25)",
-          boxShadow: "0 20px 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(201,168,76,0.1)",
-        }}
-      >
-        {/* Corner accent */}
-        <div
-          className="absolute top-0 right-0 w-20 h-20 opacity-20 rounded-tr-2xl pointer-events-none"
-          style={{ background: "linear-gradient(225deg, #c9a84c 0%, transparent 60%)" }}
-        />
-
-        {/* Header */}
-        <div className="text-center mb-10">
-          <p
-            className="tracking-[0.35em] text-xs mb-3 uppercase"
-            style={{ color: "#c9a84c", fontFamily: "'Montserrat', sans-serif", fontWeight: 500 }}
-          >
-            Booking Confirmed
-          </p>
-
-          {/* Checkmark icon */}
-          <div
-            className="mx-auto mb-4 flex items-center justify-center rounded-full"
-            style={{
-              width: 64, height: 64,
-              background: "rgba(201,168,76,0.08)",
-              border: "1px solid rgba(201,168,76,0.3)",
-              boxShadow: "0 0 30px rgba(201,168,76,0.12)",
-            }}
-          >
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c9a84c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          </div>
-
-          <h1
-            className="text-4xl font-light mb-1"
-            style={{ color: "#f0e6c8", letterSpacing: "0.04em" }}
-          >
-            Thank
-            <span
-              className="italic ml-2"
-              style={{ color: "#c9a84c", textShadow: "0 0 40px rgba(201,168,76,0.3)" }}
-            >
-              You
-            </span>
-          </h1>
-
-          {/* Gold divider */}
-          <div className="flex items-center justify-center gap-3 mt-4">
-            <div className="h-px w-10 opacity-40" style={{ background: "#c9a84c" }} />
-            <svg width="10" height="10" viewBox="0 0 14 14" fill="none">
-              <rect x="7" y="0.5" width="9" height="9" transform="rotate(45 7 0.5)" fill="#c9a84c" opacity="0.8" />
-            </svg>
-            <div className="h-px w-10 opacity-40" style={{ background: "#c9a84c" }} />
-          </div>
-
-          <p
-            className="mt-3 text-xs tracking-widest opacity-60"
-            style={{ color: "#c8d8f0", fontFamily: "'Montserrat', sans-serif", fontWeight: 300 }}
-          >
-            Your appointment is reserved
-          </p>
+      {error && (
+        <div className="mb-6 text-xs px-4 py-3 rounded-lg"
+          style={{ background: "rgba(180,40,40,0.12)", border: "1px solid rgba(220,60,60,0.35)",
+            color: "#f87171", fontFamily: "'Montserrat', sans-serif" }}>
+          {error}
         </div>
+      )}
 
-        {/* Details */}
-        <div className="flex flex-col gap-3 mb-8">
-          {details.map(({ label, value }, i) => (
-            <div
-              key={i}
-              className="flex items-center justify-between px-4 py-3 rounded-lg"
+      <div className="grid md:grid-cols-3 gap-4 mb-6">
+        {fields.map(({ name, placeholder, type }) => (
+          <div key={name} className="flex flex-col gap-1">
+            <label className="text-xs uppercase tracking-widest opacity-50"
+              style={{ color: "#c9a84c", fontFamily: "'Montserrat', sans-serif" }}>
+              {placeholder}
+            </label>
+            <input
+              type={type}
+              name={name}
+              placeholder={placeholder}
+              value={(form as any)[name]}
+              onChange={handleChange}
+              required
+              min={type === "date" ? new Date().toISOString().split("T")[0] : undefined}
+              className="w-full px-4 py-3 rounded-lg text-sm outline-none transition-all duration-300"
               style={{
                 background: "rgba(255,255,255,0.03)",
-                border: "1px solid rgba(201,168,76,0.12)",
+                border: validationErrors[name]
+                  ? "1px solid rgba(220,60,60,0.6)"
+                  : "1px solid rgba(201,168,76,0.2)",
+                color: "#f0e6c8",
+                fontFamily: "'Montserrat', sans-serif",
+                fontSize: "0.8rem",
               }}
-            >
-              <span
-                className="text-xs uppercase tracking-widest opacity-60"
-                style={{ color: "#c9a84c", fontFamily: "'Montserrat', sans-serif" }}
-              >
-                {label}
-              </span>
-              <span
-                className="text-sm"
-                style={{ color: "#f0e6c8", fontFamily: "'Montserrat', sans-serif", fontWeight: 400 }}
-              >
-                {value}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {/* CTA */}
-        <button
-          onClick={() => navigate("/home")}
-          className="w-full py-3.5 rounded-lg font-semibold text-xs tracking-[0.2em] uppercase transition-all duration-300"
-          style={{
-            background: "linear-gradient(135deg, #c9a84c 0%, #e2c97e 50%, #c9a84c 100%)",
-            color: "#020d1f",
-            fontFamily: "'Montserrat', sans-serif",
-            boxShadow: "0 4px 24px rgba(201,168,76,0.25)",
-          }}
-        >
-          Back to Services
-        </button>
-
-        {/* Bottom gold line */}
-        <div
-          className="absolute bottom-0 left-0 right-0 h-px rounded-b-2xl"
-          style={{ background: "linear-gradient(90deg, transparent, #c9a84c, transparent)", opacity: 0.4 }}
-        />
+              onFocus={(e) => {
+                if (!validationErrors[name])
+                  e.target.style.borderColor = "rgba(201,168,76,0.7)";
+              }}
+              onBlur={(e) => {
+                if (!validationErrors[name])
+                  e.target.style.borderColor = "rgba(201,168,76,0.2)";
+              }}
+            />
+            {validationErrors[name] && (
+              <p className="text-xs mt-1" style={{ color: "#f87171", fontFamily: "'Montserrat', sans-serif" }}>
+                {validationErrors[name]}
+              </p>
+            )}
+          </div>
+        ))}
       </div>
+
+      <button
+        onClick={handleSubmit}
+        disabled={loading}
+        className="px-10 py-3.5 rounded-lg font-semibold text-xs tracking-[0.2em] uppercase transition-all duration-300"
+        style={{
+          background: loading ? "rgba(201,168,76,0.4)" : "linear-gradient(135deg, #c9a84c 0%, #e2c97e 50%, #c9a84c 100%)",
+          color: "#020d1f",
+          fontFamily: "'Montserrat', sans-serif",
+          boxShadow: loading ? "none" : "0 4px 24px rgba(201,168,76,0.25)",
+          cursor: loading ? "not-allowed" : "pointer",
+        }}
+      >
+        {loading ? "Confirming..." : "Confirm Booking"}
+      </button>
     </div>
   );
 }
 
-export default BookingConfirmation;
+export default BookingForm;
